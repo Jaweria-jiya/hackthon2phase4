@@ -1,0 +1,627 @@
+openapi: 3.0.3
+info:
+  title: Stateless Chat API
+  description: |
+    RESTful API for stateless chat conversations with AI assistant.
+
+    ## Authentication
+    All endpoints require JWT authentication via Bearer token in Authorization header.
+    Token must be issued by Better Auth and contain valid user_id in `sub` claim.
+
+    ## Stateless Architecture
+    This API is stateless - conversation context is reconstructed from database on every request.
+    No server-side session state is maintained.
+
+    ## User Isolation
+    All conversations and messages are isolated by authenticated user_id.
+    Users can only access their own conversations.
+
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@example.com
+
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+  - url: https://api.example.com
+    description: Production server
+
+tags:
+  - name: chat
+    description: Chat message operations
+  - name: conversations
+    description: Conversation management operations
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/{user_id}/chat:
+    post:
+      tags:
+        - chat
+      summary: Send chat message and receive AI response
+      description: |
+        Send a message to the AI assistant and receive a response.
+
+        **Behavior**:
+        - If `conversation_id` is provided, message is added to existing conversation
+        - If `conversation_id` is omitted, a new conversation is created automatically
+        - User message is saved to database BEFORE calling AI (ensures no message loss)
+        - AI response is saved to database AFTER receiving (ensures consistency)
+        - Conversation context is reconstructed from database on every request (stateless)
+
+        **Performance**: Typical response time <3 seconds
+
+      operationId: sendChatMessage
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              newConversation:
+                summary: Start new conversation
+                value:
+                  message: "Hello, can you help me manage my tasks?"
+              existingConversation:
+                summary: Continue existing conversation
+                value:
+                  message: "What tasks did I create yesterday?"
+                  conversation_id: "550e8400-e29b-41d4-a716-446655440000"
+      responses:
+        '200':
+          description: Successful response with AI message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                success:
+                  summary: Successful chat response
+                  value:
+                    conversation_id: "550e8400-e29b-41d4-a716-446655440000"
+                    user_message:
+                      id: "660e8400-e29b-41d4-a716-446655440001"
+                      role: "user"
+                      content: "Hello, can you help me manage my tasks?"
+                      sequence: 1
+                      created_at: "2026-02-06T10:30:00Z"
+                    assistant_message:
+                      id: "770e8400-e29b-41d4-a716-446655440002"
+                      role: "assistant"
+                      content: "Of course! I can help you create, view, complete, and delete tasks. What would you like to do?"
+                      sequence: 2
+                      created_at: "2026-02-06T10:30:02Z"
+                    tokens_used: 150
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Conversation not found"
+                detail: "The specified conversation_id does not exist or does not belong to this user"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/{user_id}/conversations:
+    get:
+      tags:
+        - conversations
+      summary: List user's conversations
+      description: |
+        Retrieve a paginated list of conversations for the authenticated user.
+        Conversations are ordered by most recently updated first.
+
+      operationId: listConversations
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - name: limit
+          in: query
+          description: Maximum number of conversations to return
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          description: Number of conversations to skip (for pagination)
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationList'
+              example:
+                conversations:
+                  - id: "550e8400-e29b-41d4-a716-446655440000"
+                    title: "Task Management Help"
+                    message_count: 12
+                    total_tokens: 1500
+                    created_at: "2026-02-05T14:20:00Z"
+                    updated_at: "2026-02-06T10:30:00Z"
+                  - id: "660e8400-e29b-41d4-a716-446655440001"
+                    title: null
+                    message_count: 4
+                    total_tokens: 400
+                    created_at: "2026-02-04T09:15:00Z"
+                    updated_at: "2026-02-04T09:20:00Z"
+                total: 2
+                limit: 50
+                offset: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/{user_id}/conversations/{conversation_id}:
+    get:
+      tags:
+        - conversations
+      summary: Get conversation with message history
+      description: |
+        Retrieve a specific conversation with all its messages.
+        Messages are returned in chronological order (oldest first).
+
+      operationId: getConversation
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/ConversationIdPath'
+        - name: limit
+          in: query
+          description: Maximum number of messages to return (most recent)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+              example:
+                conversation:
+                  id: "550e8400-e29b-41d4-a716-446655440000"
+                  title: "Task Management Help"
+                  model: "gpt-4-turbo-preview"
+                  total_tokens: 1500
+                  created_at: "2026-02-05T14:20:00Z"
+                  updated_at: "2026-02-06T10:30:00Z"
+                messages:
+                  - id: "660e8400-e29b-41d4-a716-446655440001"
+                    role: "user"
+                    content: "Hello, can you help me manage my tasks?"
+                    sequence: 1
+                    token_count: 15
+                    created_at: "2026-02-05T14:20:00Z"
+                  - id: "770e8400-e29b-41d4-a716-446655440002"
+                    role: "assistant"
+                    content: "Of course! I can help you create, view, complete, and delete tasks."
+                    sequence: 2
+                    token_count: 20
+                    created_at: "2026-02-05T14:20:02Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Conversation not found"
+                detail: "The specified conversation does not exist or does not belong to this user"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - conversations
+      summary: Delete conversation
+      description: |
+        Delete a conversation and all its messages.
+        This operation is permanent and cannot be undone.
+
+      operationId: deleteConversation
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/ConversationIdPath'
+      responses:
+        '200':
+          description: Conversation deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Conversation deleted successfully"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Conversation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Conversation not found"
+                detail: "The specified conversation does not exist or does not belong to this user"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token issued by Better Auth.
+        Token must contain valid user_id in `sub` claim.
+
+        Example: `Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`
+
+  parameters:
+    UserIdPath:
+      name: user_id
+      in: path
+      required: true
+      description: User ID (must match authenticated user from JWT token)
+      schema:
+        type: string
+        format: uuid
+      example: "550e8400-e29b-41d4-a716-446655440000"
+
+    ConversationIdPath:
+      name: conversation_id
+      in: path
+      required: true
+      description: Conversation ID
+      schema:
+        type: string
+        format: uuid
+      example: "660e8400-e29b-41d4-a716-446655440001"
+
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 10000
+          description: User's chat message
+          example: "Hello, can you help me manage my tasks?"
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional conversation ID to continue existing conversation.
+            If omitted, a new conversation is created.
+          example: "550e8400-e29b-41d4-a716-446655440000"
+
+    ChatResponse:
+      type: object
+      required:
+        - conversation_id
+        - user_message
+        - assistant_message
+        - tokens_used
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+          description: ID of the conversation (new or existing)
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        user_message:
+          $ref: '#/components/schemas/Message'
+        assistant_message:
+          $ref: '#/components/schemas/Message'
+        tokens_used:
+          type: integer
+          minimum: 0
+          description: Total tokens used in this request (prompt + completion)
+          example: 150
+
+    Message:
+      type: object
+      required:
+        - id
+        - role
+        - content
+        - sequence
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique message identifier
+          example: "660e8400-e29b-41d4-a716-446655440001"
+        role:
+          type: string
+          enum: [system, user, assistant, tool]
+          description: Message role
+          example: "user"
+        content:
+          type: string
+          description: Message text content
+          example: "Hello, can you help me manage my tasks?"
+        sequence:
+          type: integer
+          minimum: 1
+          description: Sequential order within conversation
+          example: 1
+        token_count:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Number of tokens in this message
+          example: 15
+        created_at:
+          type: string
+          format: date-time
+          description: Message creation timestamp (ISO 8601)
+          example: "2026-02-06T10:30:00Z"
+
+    ConversationList:
+      type: object
+      required:
+        - conversations
+        - total
+        - limit
+        - offset
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationSummary'
+        total:
+          type: integer
+          minimum: 0
+          description: Total number of conversations for this user
+          example: 25
+        limit:
+          type: integer
+          minimum: 1
+          description: Maximum conversations returned in this response
+          example: 50
+        offset:
+          type: integer
+          minimum: 0
+          description: Number of conversations skipped
+          example: 0
+
+    ConversationSummary:
+      type: object
+      required:
+        - id
+        - message_count
+        - total_tokens
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique conversation identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional conversation title
+          example: "Task Management Help"
+        message_count:
+          type: integer
+          minimum: 0
+          description: Number of messages in this conversation
+          example: 12
+        total_tokens:
+          type: integer
+          minimum: 0
+          description: Cumulative token usage for this conversation
+          example: 1500
+        created_at:
+          type: string
+          format: date-time
+          description: Conversation creation timestamp (ISO 8601)
+          example: "2026-02-05T14:20:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Last message timestamp (ISO 8601)
+          example: "2026-02-06T10:30:00Z"
+
+    ConversationDetail:
+      type: object
+      required:
+        - conversation
+        - messages
+      properties:
+        conversation:
+          type: object
+          required:
+            - id
+            - model
+            - total_tokens
+            - created_at
+            - updated_at
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "550e8400-e29b-41d4-a716-446655440000"
+            title:
+              type: string
+              maxLength: 500
+              nullable: true
+              example: "Task Management Help"
+            model:
+              type: string
+              description: AI model used for this conversation
+              example: "gpt-4-turbo-preview"
+            system_prompt:
+              type: string
+              nullable: true
+              description: Custom system prompt for this conversation
+              example: "You are a helpful task management assistant."
+            total_tokens:
+              type: integer
+              minimum: 0
+              example: 1500
+            created_at:
+              type: string
+              format: date-time
+              example: "2026-02-05T14:20:00Z"
+            updated_at:
+              type: string
+              format: date-time
+              example: "2026-02-06T10:30:00Z"
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+          description: Messages in chronological order (oldest first)
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Error type or summary
+          example: "Validation error"
+        detail:
+          type: string
+          description: Detailed error message
+          example: "Message content is required and must be between 1 and 10,000 characters"
+        field:
+          type: string
+          nullable: true
+          description: Field name that caused the error (for validation errors)
+          example: "message"
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            emptyMessage:
+              summary: Empty message
+              value:
+                error: "Validation error"
+                detail: "Message content is required and must be between 1 and 10,000 characters"
+                field: "message"
+            messageTooLong:
+              summary: Message exceeds length limit
+              value:
+                error: "Validation error"
+                detail: "Message content must be at most 10,000 characters"
+                field: "message"
+            invalidConversationId:
+              summary: Invalid conversation ID format
+              value:
+                error: "Validation error"
+                detail: "conversation_id must be a valid UUID"
+                field: "conversation_id"
+
+    Unauthorized:
+      description: Missing or invalid JWT token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            missingToken:
+              summary: No authorization header
+              value:
+                error: "Unauthorized"
+                detail: "Missing authorization header"
+            invalidToken:
+              summary: Invalid JWT token
+              value:
+                error: "Unauthorized"
+                detail: "Invalid or expired JWT token"
+            expiredToken:
+              summary: Expired JWT token
+              value:
+                error: "Unauthorized"
+                detail: "JWT token has expired"
+
+    Forbidden:
+      description: Valid token but insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            userIdMismatch:
+              summary: User ID mismatch
+              value:
+                error: "Forbidden"
+                detail: "user_id in URL does not match authenticated user"
+            conversationOwnership:
+              summary: Conversation belongs to different user
+              value:
+                error: "Forbidden"
+                detail: "You do not have permission to access this conversation"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            databaseError:
+              summary: Database error
+              value:
+                error: "Internal server error"
+                detail: "An unexpected error occurred. Please try again later."
+            aiServiceError:
+              summary: AI service unavailable
+              value:
+                error: "AI service unavailable"
+                detail: "The AI service is temporarily unavailable. Please try again in a few moments."

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "task-management": {
+      "command": "python",
+      "args": [
+        "-m",
+        "mcp_server.server"
+      ],
+      "cwd": "C:\\Users\\ALI\\Desktop\\hack2phase3\\backend",
+      "env": {
+        "PYTHONPATH": "C:\\Users\\ALI\\Desktop\\hack2phase3\\backend"
+      }
+    }
+  }
+}

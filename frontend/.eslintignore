@@ -1,0 +1,37 @@
+# ESLint ignore patterns for Next.js frontend
+
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+
+# Production
+*.tsbuildinfo
+
+# Environment files
+.env
+.env*.local
+
+# Testing
+coverage/
+
+# Misc
+.DS_Store
+*.log
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.sublime-*
+
+# Package manager
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

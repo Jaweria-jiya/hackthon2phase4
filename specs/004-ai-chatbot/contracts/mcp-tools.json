@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MCP Tools for Todo Management",
+  "description": "Model Context Protocol tool definitions for AI agent to manage todo tasks",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "create_task",
+      "description": "Create a new todo task for the authenticated user",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Task title (required)",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "description": "Task description (optional)",
+            "maxLength": 2000
+          }
+        },
+        "required": ["title"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "nullable": true
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "idempotent": false,
+      "implementation": {
+        "method": "POST",
+        "endpoint": "/api/{user_id}/tasks",
+        "auth_required": true
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "List all tasks for the authenticated user with optional filtering",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "description": "Filter by completion status (optional)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of tasks to return",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "completed": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "idempotent": true,
+      "implementation": {
+        "method": "GET",
+        "endpoint": "/api/{user_id}/tasks",
+        "auth_required": true
+      }
+    },
+    {
+      "name": "get_task",
+      "description": "Retrieve detailed information about a specific task",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "Task ID to retrieve (required)",
+            "minimum": 1
+          }
+        },
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "nullable": true
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "idempotent": true,
+      "implementation": {
+        "method": "GET",
+        "endpoint": "/api/{user_id}/tasks/{task_id}",
+        "auth_required": true
+      }
+    },
+    {
+      "name": "update_task",
+      "description": "Update properties of an existing task",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "Task ID to update (required)",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "New task title (optional)",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "description": "New task description (optional)",
+            "maxLength": 2000
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "New completion status (optional)"
+          }
+        },
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "nullable": true
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "idempotent": true,
+      "implementation": {
+        "method": "PUT",
+        "endpoint": "/api/{user_id}/tasks/{task_id}",
+        "auth_required": true
+      }
+    },
+    {
+      "name": "delete_task",
+      "description": "Permanently delete a task",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "Task ID to delete (required)",
+            "minimum": 1
+          }
+        },
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "idempotent": true,
+      "implementation": {
+        "method": "DELETE",
+        "endpoint": "/api/{user_id}/tasks/{task_id}",
+        "auth_required": true
+      }
+    },
+    {
+      "name": "toggle_task_completion",
+      "description": "Toggle the completion status of a task (complete ↔ incomplete)",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "Task ID to toggle (required)",
+            "minimum": 1
+          }
+        },
+        "required": ["task_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "completed": {
+                "type": "boolean"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "idempotent": false,
+      "implementation": {
+        "method": "PATCH",
+        "endpoint": "/api/{user_id}/tasks/{task_id}/complete",
+        "auth_required": true
+      }
+    }
+  ],
+  "error_handling": {
+    "description": "All tools return structured error responses on failure",
+    "error_schema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": false
+        },
+        "error": {
+          "type": "string",
+          "description": "Error code"
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable error message"
+        }
+      }
+    },
+    "common_errors": [
+      {
+        "error": "not_found",
+        "message": "Task not found",
+        "http_status": 404
+      },
+      {
+        "error": "unauthorized",
+        "message": "Invalid or missing authentication token",
+        "http_status": 401
+      },
+      {
+        "error": "forbidden",
+        "message": "User does not have permission to access this task",
+        "http_status": 403
+      },
+      {
+        "error": "validation_error",
+        "message": "Invalid input data",
+        "http_status": 422
+      }
+    ]
+  },
+  "implementation_notes": {
+    "authentication": "All tools inherit user context (user_id, JWT) from the chat endpoint. Tools call Phase II REST endpoints with the user's JWT token.",
+    "authorization": "Phase II endpoints enforce user isolation. Tools cannot access tasks belonging to other users.",
+    "idempotency": "Tools marked as idempotent can be safely retried. Non-idempotent tools (create_task, toggle_task_completion) may produce different results on retry.",
+    "error_propagation": "Tool execution errors are returned to the AI agent as structured JSON. The AI generates user-friendly error messages based on tool results."
+  }
+}

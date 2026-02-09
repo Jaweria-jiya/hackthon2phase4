@@ -1,0 +1,121 @@
+# Default values for todo-chatbot
+# Configuration for local Minikube deployment
+
+# Frontend Configuration (Next.js)
+frontend:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: todo-frontend
+    pullPolicy: Never  # Use local images in Minikube
+    tag: "latest"
+
+  service:
+    type: NodePort  # Expose externally for local access
+    port: 3000
+    nodePort: 30080  # Access via http://localhost:30080
+
+  env:
+    BETTER_AUTH_SECRET: "PDvJcYDnogs3o0GWoiecYgEVom7T0Nf8YiRHj+gte6g="
+    NEXT_PUBLIC_API_URL: "http://localhost:30400"  # Backend NodePort URL
+
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+
+  livenessProbe:
+    httpGet:
+      path: /
+      port: 3000
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /
+      port: 3000
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# Backend Configuration (FastAPI)
+backend:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: todo-backend
+    pullPolicy: Never  # Use local images in Minikube
+    tag: "latest"
+
+  service:
+    type: NodePort  # Expose externally for local access
+    port: 4000
+    nodePort: 30400  # Access via http://localhost:30400
+
+  env:
+    BETTER_AUTH_SECRET: "your-better-auth-secret-here"
+    DATABASE_URL: "postgresql+asyncpg://user:password@host/database?ssl=require"
+    CORS_ORIGINS: "http://localhost:30080,http://localhost:3000"
+    OPENAI_API_KEY: "your-openai-api-key-here"
+    OPENAI_DEFAULT_MODEL: "gpt-4o-mini"
+    OPENAI_MAX_RETRIES: "3"
+    OPENAI_TIMEOUT: "60"
+
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 4000
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 4000
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# Service Account
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+# Pod annotations and labels
+podAnnotations: {}
+podLabels: {}
+
+# Security contexts
+podSecurityContext: {}
+securityContext: {}
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+
+ingress:
+  enabled: false   # local Minikube deployment me usually false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []

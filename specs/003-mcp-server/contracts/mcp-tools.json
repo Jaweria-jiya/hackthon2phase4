@@ -1,0 +1,254 @@
+{
+  "tools": [
+    {
+      "name": "add_task",
+      "description": "Create a new task for the user. Use this when the user wants to add, create, or make a new task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "examples": ["550e8400-e29b-41d4-a716-446655440000"]
+          },
+          "title": {
+            "type": "string",
+            "description": "Task title (required)",
+            "minLength": 1,
+            "maxLength": 500,
+            "examples": ["Buy groceries", "Finish project report"]
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional task description with additional details",
+            "maxLength": 10000,
+            "examples": ["Milk, eggs, bread, and vegetables"]
+          },
+          "scheduled_date": {
+            "type": "string",
+            "description": "Optional scheduled date in YYYY-MM-DD format",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "examples": ["2026-02-10", "2026-12-31"]
+          }
+        },
+        "required": ["user_id", "title"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Whether the operation succeeded"
+          },
+          "task": {
+            "type": "object",
+            "description": "Created task details (present on success)",
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "title": {"type": "string"},
+              "description": {"type": "string", "nullable": true},
+              "completed": {"type": "boolean"},
+              "scheduled_date": {"type": "string", "nullable": true},
+              "created_at": {"type": "string", "format": "date-time"}
+            }
+          },
+          "error": {
+            "type": "string",
+            "description": "Error message (present on failure)"
+          }
+        },
+        "required": ["success"]
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "List all tasks for the user. Use this when the user wants to see, show, list, or view their tasks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "examples": ["550e8400-e29b-41d4-a716-446655440000"]
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "Optional filter by completion status. True for completed tasks, false for incomplete tasks, omit for all tasks",
+            "examples": [true, false]
+          }
+        },
+        "required": ["user_id"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "tasks": {
+            "type": "array",
+            "description": "Array of tasks (present on success)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "format": "uuid"},
+                "title": {"type": "string"},
+                "description": {"type": "string", "nullable": true},
+                "completed": {"type": "boolean"},
+                "scheduled_date": {"type": "string", "nullable": true},
+                "created_at": {"type": "string", "format": "date-time"}
+              }
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "Number of tasks returned"
+          },
+          "error": {"type": "string"}
+        },
+        "required": ["success"]
+      }
+    },
+    {
+      "name": "update_task",
+      "description": "Update an existing task. Use this when the user wants to modify, change, or edit a task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Task ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "title": {
+            "type": "string",
+            "description": "New task title (optional)",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": {
+            "type": "string",
+            "description": "New task description (optional)",
+            "maxLength": 10000
+          },
+          "scheduled_date": {
+            "type": "string",
+            "description": "New scheduled date in YYYY-MM-DD format (optional)",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["user_id", "task_id"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "task": {
+            "type": "object",
+            "description": "Updated task details",
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "title": {"type": "string"},
+              "description": {"type": "string", "nullable": true},
+              "completed": {"type": "boolean"},
+              "scheduled_date": {"type": "string", "nullable": true},
+              "updated_at": {"type": "string", "format": "date-time"}
+            }
+          },
+          "error": {"type": "string"}
+        },
+        "required": ["success"]
+      }
+    },
+    {
+      "name": "delete_task",
+      "description": "Delete a task permanently. Use this when the user wants to delete, remove, or get rid of a task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Task ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": ["user_id", "task_id"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "message": {
+            "type": "string",
+            "description": "Success message with task title"
+          },
+          "error": {"type": "string"}
+        },
+        "required": ["success"]
+      }
+    },
+    {
+      "name": "complete_task",
+      "description": "Toggle the completion status of a task. Use this when the user wants to complete, mark as done, finish, or toggle a task.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "User ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Task ID in UUID format (required)",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": ["user_id", "task_id"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "task": {
+            "type": "object",
+            "description": "Updated task with new completion status",
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "title": {"type": "string"},
+              "completed": {"type": "boolean"},
+              "updated_at": {"type": "string", "format": "date-time"}
+            }
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable status message"
+          },
+          "error": {"type": "string"}
+        },
+        "required": ["success"]
+      }
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "protocol": "MCP",
+    "transport": "stdio",
+    "description": "Task management tools for MCP-compatible clients"
+  }
+}
